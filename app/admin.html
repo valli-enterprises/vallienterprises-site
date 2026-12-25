@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Shop admin</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; margin: 0; background: #f5f7fa; color: #222; }
+    header { background: #333; color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 18px; }
+    nav { display: flex; background: #fff; border-bottom: 1px solid #ddd; }
+    nav button { flex: 1; padding: 12px; border: 0; background: none; font-size: 15px; cursor: pointer; border-bottom: 3px solid transparent; }
+    nav button.active { border-color: #7b2d8e; color: #7b2d8e; font-weight: bold; }
+    main { max-width: 900px; margin: 0 auto; padding: 12px; }
+    input, textarea, select { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; font-family: inherit; }
+    label { display: block; font-size: 12px; color: #555; margin: 8px 0 3px; }
+    .card { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .muted { color: #777; font-size: 13px; }
+    .btn { background: #7b2d8e; color: #fff; border: 0; padding: 8px 14px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+    .btn.secondary { background: #fff; color: #7b2d8e; border: 1px solid #7b2d8e; }
+    .btn.danger { background: #c0392b; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; background: #eee; }
+    .badge.paid { background: #d4edda; } .badge.pending { background: #fff3cd; }
+    .msg { padding: 10px 12px; border-radius: 8px; margin: 10px 0; }
+    .msg.ok { background: #d4edda; } .msg.err { background: #f8d7da; }
+    .hidden { display: none; }
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Shop admin</h1>
+    <button class="btn secondary" id="logout">Sign out</button>
+  </header>
+
+  <main id="login">
+    <div class="card" style="max-width:400px;margin:40px auto">
+      <label for="key">Admin key</label>
+      <input id="key" type="password" autocomplete="current-password">
+      <p><button class="btn" id="signin">Sign in</button></p>
+      <div id="loginMsg"></div>
+    </div>
+  </main>
+
+  <div id="app" class="hidden">
+    <nav>
+      <button id="tabOrders" class="active">Orders</button>
+      <button id="tabProducts">Products</button>
+    </nav>
+    <main>
+      <div id="msg"></div>
+
+      <section id="viewOrders">
+        <div class="row" style="margin-bottom:10px">
+          <select id="statusFilter" style="width:auto"></select>
+          <button class="btn secondary" id="refreshOrders">Refresh</button>
+        </div>
+        <div id="orders"></div>
+      </section>
+
+      <section id="viewProducts" class="hidden">
+        <div class="card">
+          <strong id="formTitle">Add product</strong>
+          <div class="grid">
+            <div><label for="pName">Name</label><input id="pName"></div>
+            <div><label for="pPrice">Price (Rs.)</label><input id="pPrice" type="number" min="0" step="0.01"></div>
+            <div><label for="pCat">Category</label><input id="pCat" placeholder="General"></div>
+            <div><label for="pImage">Image URL (https or /path)</label><input id="pImage"></div>
+          </div>
+          <label for="pDesc">Description</label><textarea id="pDesc"></textarea>
+          <label><input id="pStock" type="checkbox" checked style="width:auto"> In stock</label>
+          <p>
+            <button class="btn" id="saveProduct">Save</button>
+            <button class="btn secondary hidden" id="cancelEdit">Cancel edit</button>
+            <button class="btn secondary" id="seed">Load sample products</button>
+          </p>
+        </div>
+        <div id="products"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/config.js"></script>
+  <script>
+    const API = (window.APP_CONFIG && window.APP_CONFIG.apiBase) || "";
+    const $ = (id) => document.getElementById(id);
+    const rs = (n) => "Rs. " + Number(n).toLocaleString("en-IN");
+    const STATUSES = ["placed", "confirmed", "packed", "shipped", "delivered", "cancelled"];
+    function el(tag, attrs, ...kids) {
+      const e = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs || {})) {
+        if (k === "class") e.className = v;
+        else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+        else if (k === "value") e.value = v;
+        else if (k === "selected" || k === "checked") { if (v) e.setAttribute(k, ""); }
+        else e.setAttribute(k, v);
+      }
+      for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+      return e;
+    }
+
+    let key = sessionStorage.getItem("adminKey") || "";
+    let editingId = null;
+
+    function say(text, kind = "ok") {
+      $("msg").replaceChildren(text ? el("div", { class: "msg " + kind }, text) : "");
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(API + path, { ...opts, headers: { "Content-Type": "application/json", "x-admin-key": key } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    // ---------- sign in ----------
+    async function enter() {
+      try {
+        await api("/api/admin/orders");
+        sessionStorage.setItem("adminKey", key);
+        $("login").classList.add("hidden");
+        $("app").classList.remove("hidden");
+        loadOrders();
+      } catch (e) {
+        $("loginMsg").replaceChildren(el("div", { class: "msg err" }, e.message === "Unauthorized" ? "Wrong admin key" : e.message));
+      }
+    }
+    $("signin").onclick = () => { key = $("key").value; enter(); };
+    $("key").onkeydown = (e) => { if (e.key === "Enter") $("signin").click(); };
+    $("logout").onclick = () => { sessionStorage.removeItem("adminKey"); location.reload(); };
+
+    // ---------- orders ----------
+    $("statusFilter").replaceChildren(el("option", { value: "" }, "All statuses"), ...STATUSES.map((s) => el("option", { value: s }, s)));
+    $("statusFilter").onchange = loadOrders;
+    $("refreshOrders").onclick = loadOrders;
+
+    async function loadOrders() {
+      try {
+        const f = $("statusFilter").value;
+        const list = (await api("/api/admin/orders")).filter((o) => !f || o.status === f);
+        $("orders").replaceChildren(...(list.length ? list.map(orderCard) : [el("p", { class: "muted" }, "No orders.")]));
+      } catch (e) { say(e.message, "err"); }
+    }
+
+    function orderCard(o) {
+      const sel = el("select", {}, ...STATUSES.map((s) => el("option", { value: s, selected: s === o.status }, s)));
+      const notify = el("input", { type: "checkbox", checked: true, style: "width:auto" });
+      const save = async (patch) => {
+        try {
+          const r = await api("/api/admin/orders/" + o.id, { method: "PATCH", body: JSON.stringify({ ...patch, notify: notify.checked }) });
+          say(`Order ${o.id} updated.` + (notify.checked ? (r.notified ? " Customer notified." : " Customer could not be notified.") : ""));
+          loadOrders();
+        } catch (e) { say(e.message, "err"); }
+      };
+      const paid = o.payment.status === "paid";
+      return el("div", { class: "card" },
+        el("div", { class: "row" }, el("strong", {}, o.id), el("span", { class: "badge " + o.payment.status }, "payment " + o.payment.status)),
+        el("div", { class: "muted" }, new Date(o.createdAt).toLocaleString() + " | " + (o.name || "-") + " | " + (o.phone || "-")),
+        el("div", {}, "Address: " + o.address),
+        o.note ? el("div", { class: "muted" }, "Note: " + o.note) : null,
+        ...o.items.map((i) => el("div", { class: "row" }, el("span", {}, i.qty + " x " + i.name), el("span", {}, rs(i.price * i.qty)))),
+        el("div", { class: "row" }, el("strong", {}, "Total " + rs(o.total))),
+        el("div", { class: "row", style: "margin-top:8px" },
+          sel,
+          el("button", { class: "btn", onclick: () => save({ status: sel.value }) }, "Update status"),
+          el("button", { class: "btn secondary", onclick: () => save({ paymentStatus: paid ? "pending" : "paid" }) }, paid ? "Mark unpaid" : "Mark paid"),
+          el("label", { style: "margin:0" }, notify, " Notify customer")));
+    }
+
+    // ---------- products ----------
+    async function loadProducts() {
+      try {
+        const list = await api("/api/admin/products");
+        $("products").replaceChildren(...(list.length ? list.map((p) =>
+          el("div", { class: "card row" },
+            el("div", {}, el("strong", {}, p.name), el("div", { class: "muted" }, p.category + " | " + rs(p.price) + " | " + (p.inStock ? "in stock" : "out of stock"))),
+            el("div", {},
+              el("button", { class: "btn secondary", onclick: () => edit(p) }, "Edit"), " ",
+              el("button", { class: "btn secondary", onclick: () => saveStock(p) }, p.inStock ? "Mark out of stock" : "Mark in stock"), " ",
+              el("button", { class: "btn danger", onclick: () => remove(p) }, "Delete")))
+        ) : [el("p", { class: "muted" }, "No products yet. Add one above or load the samples.")]));
+      } catch (e) { say(e.message, "err"); }
+    }
+
+    function resetForm() {
+      editingId = null;
+      for (const id of ["pName", "pPrice", "pCat", "pImage", "pDesc"]) $(id).value = "";
+      $("pStock").checked = true;
+      $("formTitle").textContent = "Add product";
+      $("cancelEdit").classList.add("hidden");
+    }
+
+    function edit(p) {
+      editingId = p.id;
+      $("pName").value = p.name; $("pPrice").value = p.price; $("pCat").value = p.category;
+      $("pImage").value = p.image || ""; $("pDesc").value = p.description || ""; $("pStock").checked = p.inStock;
+      $("formTitle").textContent = "Edit product";
+      $("cancelEdit").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function saveStock(p) {
+      try { await api("/api/admin/products/" + p.id, { method: "PUT", body: JSON.stringify({ inStock: !p.inStock }) }); loadProducts(); }
+      catch (e) { say(e.message, "err"); }
+    }
+
+    async function remove(p) {
+      if (!confirm("Delete " + p.name + "?")) return;
+      try { await api("/api/admin/products/" + p.id, { method: "DELETE" }); loadProducts(); }
+      catch (e) { say(e.message, "err"); }
+    }
+
+    $("saveProduct").onclick = async () => {
+      const body = { name: $("pName").value, price: $("pPrice").value, category: $("pCat").value,
+        image: $("pImage").value, description: $("pDesc").value, inStock: $("pStock").checked };
+      try {
+        await api(editingId ? "/api/admin/products/" + editingId : "/api/admin/products", { method: editingId ? "PUT" : "POST", body: JSON.stringify(body) });
+        say("Product saved."); resetForm(); loadProducts();
+      } catch (e) { say(e.message, "err"); }
+    };
+    $("cancelEdit").onclick = resetForm;
+    $("seed").onclick = async () => {
+      try { const r = await api("/api/admin/seed", { method: "POST" }); say(r.added + " sample products added."); loadProducts(); }
+      catch (e) { say(e.message, "err"); }
+    };
+
+    // ---------- tabs ----------
+    function show(name) {
+      for (const n of ["Orders", "Products"]) {
+        $("view" + n).classList.toggle("hidden", n !== name);
+        $("tab" + n).classList.toggle("active", n === name);
+      }
+      say("");
+      if (name === "Orders") loadOrders(); else loadProducts();
+    }
+    $("tabOrders").onclick = () => show("Orders");
+    $("tabProducts").onclick = () => show("Products");
+
+    if (key) enter();
+  </script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; margin: 0; background: #f5f7fa; color: #222; padding-bottom: 80px; }
+    header { background: #7b2d8e; color: #fff; padding: 14px 16px; }
+    header h1 { margin: 0; font-size: 18px; }
+    header small { opacity: .85; }
+    nav { display: flex; background: #fff; border-bottom: 1px solid #ddd; position: sticky; top: 0; z-index: 5; }
+    nav button { flex: 1; padding: 12px; border: 0; background: none; font-size: 15px; cursor: pointer; border-bottom: 3px solid transparent; }
+    nav button.active { border-color: #7b2d8e; color: #7b2d8e; font-weight: bold; }
+    main { max-width: 720px; margin: 0 auto; padding: 12px; }
+    input, textarea, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; font-family: inherit; }
+    textarea { min-height: 70px; }
+    label { display: block; font-size: 13px; color: #555; margin: 10px 0 4px; }
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0; }
+    .chip { padding: 6px 12px; border-radius: 16px; border: 1px solid #7b2d8e; background: #fff; color: #7b2d8e; cursor: pointer; white-space: nowrap; font-size: 14px; }
+    .chip.active { background: #7b2d8e; color: #fff; }
+    .card { background: #fff; border-radius: 12px; padding: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .card img { width: 100%; max-height: 180px; object-fit: cover; border-radius: 8px; margin-bottom: 8px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .price { font-weight: bold; color: #7b2d8e; }
+    .muted { color: #777; font-size: 13px; }
+    .btn { background: #7b2d8e; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-size: 15px; cursor: pointer; }
+    .btn.secondary { background: #fff; color: #7b2d8e; border: 1px solid #7b2d8e; }
+    .btn.small { padding: 6px 12px; font-size: 14px; }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .qty { display: flex; align-items: center; gap: 8px; }
+    .qty button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #7b2d8e; background: #fff; color: #7b2d8e; font-size: 18px; cursor: pointer; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; background: #eee; }
+    .badge.placed { background: #fff3cd; } .badge.confirmed, .badge.packed { background: #d1ecf1; }
+    .badge.shipped { background: #e2d9f3; } .badge.delivered { background: #d4edda; } .badge.cancelled { background: #f8d7da; }
+    .bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #ddd; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; }
+    .msg { padding: 10px 12px; border-radius: 8px; margin: 10px 0; }
+    .msg.ok { background: #d4edda; } .msg.err { background: #f8d7da; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="shopName">Shop</h1>
+    <small id="who">Not signed in</small>
+  </header>
+  <nav>
+    <button id="tabShop" class="active">Shop</button>
+    <button id="tabCart">Cart <span id="cartCount"></span></button>
+    <button id="tabOrders">My orders</button>
+  </nav>
+  <main>
+    <div id="msg"></div>
+
+    <section id="viewShop">
+      <input id="search" type="search" placeholder="Search products">
+      <div class="chips" id="chips"></div>
+      <div id="products"></div>
+    </section>
+
+    <section id="viewCart" class="hidden">
+      <div id="cartItems"></div>
+      <div id="checkout" class="card hidden">
+        <div class="row"><strong>Total</strong><strong class="price" id="cartTotal"></strong></div>
+        <label for="fName">Name</label><input id="fName" autocomplete="name">
+        <label for="fPhone">Phone</label><input id="fPhone" type="tel" autocomplete="tel">
+        <label for="fAddress">Delivery address</label><textarea id="fAddress" autocomplete="street-address"></textarea>
+        <label for="fNote">Note (optional)</label><textarea id="fNote"></textarea>
+        <p class="muted">Payment: pay manually by UPI or cash. The shop will confirm once payment is received.</p>
+        <button class="btn" id="placeOrder" style="width:100%">Place order</button>
+      </div>
+    </section>
+
+    <section id="viewOrders" class="hidden">
+      <button class="btn secondary small" id="refreshOrders">Refresh</button>
+      <div id="orders" style="margin-top:10px"></div>
+    </section>
+  </main>
+  <div class="bar hidden" id="bar">
+    <span><span id="barCount"></span> item(s) &middot; <strong id="barTotal"></strong></span>
+    <button class="btn small" id="viewCartBtn">View cart</button>
+  </div>
+
+  <script src="/config.js"></script>
+  <script>
+    const API = (window.APP_CONFIG && window.APP_CONFIG.apiBase) || "";
+    const $ = (id) => document.getElementById(id);
+    const rs = (n) => "Rs. " + Number(n).toLocaleString("en-IN");
+    function el(tag, attrs, ...kids) {
+      const e = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs || {})) {
+        if (k === "class") e.className = v;
+        else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+        else e.setAttribute(k, v);
+      }
+      for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+      return e;
+    }
+
+    let products = [], cat = "All", user = null;
+    let token = sessionStorage.getItem("shopToken") || "";
+    let cart = JSON.parse(localStorage.getItem("cart") || "{}");
+
+    function say(text, kind = "ok") {
+      const m = $("msg");
+      m.replaceChildren(text ? el("div", { class: "msg " + kind }, text) : "");
+      if (text) window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function api(path, opts = {}) {
+      const headers = { "Content-Type": "application/json" };
+      if (token) headers.Authorization = "Bearer " + token;
+      const res = await fetch(API + path, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401) { token = ""; sessionStorage.removeItem("shopToken"); }
+        throw new Error(data.error || "Something went wrong");
+      }
+      return data;
+    }
+
+    function saveCart() { localStorage.setItem("cart", JSON.stringify(cart)); renderCartBar(); }
+
+    // ---------- sign-in: Arattai opens this page with ?user_data_key=... (one use, expires in 1 minute) ----------
+    async function signIn() {
+      const q = new URLSearchParams(location.search);
+      const key = q.get("user_data_key");
+      const devId = q.get("dev_user");
+      if (key || devId) {
+        history.replaceState(null, "", location.pathname);
+        try {
+          const body = key ? { user_data_key: key } : { dev_user: { id: devId, name: q.get("name") || "", phone: q.get("phone") || "" } };
+          const r = await api("/api/session", { method: "POST", body: JSON.stringify(body) });
+          token = r.token; user = r.user;
+          sessionStorage.setItem("shopToken", token);
+          sessionStorage.setItem("shopUser", JSON.stringify(user));
+        } catch (e) { say(e.message, "err"); }
+      } else if (token) {
+        user = JSON.parse(sessionStorage.getItem("shopUser") || "null");
+      }
+      $("who").textContent = user ? "Hi, " + (user.name || "there") : "Not signed in. Open this shop from Arattai to order.";
+      if (user) { $("fName").value = user.name || ""; $("fPhone").value = user.phone || ""; }
+    }
+
+    // ---------- shop ----------
+    function renderChips() {
+      const cats = ["All", ...new Set(products.map((p) => p.category))];
+      $("chips").replaceChildren(...cats.map((c) =>
+        el("button", { class: "chip" + (c === cat ? " active" : ""), onclick: () => { cat = c; renderChips(); renderProducts(); } }, c)));
+    }
+
+    function qtyControl(p) {
+      const n = cart[p.id] || 0;
+      if (!n) return el("button", { class: "btn small", onclick: () => setQty(p.id, 1) }, "Add");
+      return el("div", { class: "qty" },
+        el("button", { onclick: () => setQty(p.id, n - 1) }, "-"), el("span", {}, n), el("button", { onclick: () => setQty(p.id, n + 1) }, "+"));
+    }
+
+    function setQty(id, n) {
+      if (n <= 0) delete cart[id]; else cart[id] = Math.min(n, 20);
+      saveCart(); renderProducts(); renderCart();
+    }
+
+    function renderProducts() {
+      const term = $("search").value.trim().toLowerCase();
+      const list = products.filter((p) => (cat === "All" || p.category === cat) &&
+        (!term || (p.name + " " + p.description).toLowerCase().includes(term)));
+      $("products").replaceChildren(...(list.length ? list.map((p) =>
+        el("div", { class: "card" },
+          p.image ? el("img", { src: p.image, alt: p.name, loading: "lazy" }) : null,
+          el("div", { class: "row" }, el("strong", {}, p.name), el("span", { class: "price" }, rs(p.price))),
+          p.description ? el("p", { class: "muted" }, p.description) : null,
+          p.inStock ? qtyControl(p) : el("span", { class: "badge" }, "Out of stock"))
+      ) : [el("p", { class: "muted" }, "No products found.")]));
+    }
+
+    // ---------- cart ----------
+    function cartLines() {
+      return Object.entries(cart).map(([id, qty]) => ({ p: products.find((x) => x.id === id), qty })).filter((l) => l.p);
+    }
+    function cartTotal() { return cartLines().reduce((s, l) => s + l.p.price * l.qty, 0); }
+
+    function renderCartBar() {
+      const n = cartLines().reduce((s, l) => s + l.qty, 0);
+      $("cartCount").textContent = n ? "(" + n + ")" : "";
+      $("bar").classList.toggle("hidden", !n);
+      $("barCount").textContent = n;
+      $("barTotal").textContent = rs(cartTotal());
+    }
+
+    function renderCart() {
+      const lines = cartLines();
+      $("cartItems").replaceChildren(...(lines.length ? lines.map(({ p, qty }) =>
+        el("div", { class: "card row" },
+          el("div", {}, el("strong", {}, p.name), el("div", { class: "muted" }, rs(p.price) + " each")),
+          el("div", { class: "qty" }, el("button", { onclick: () => setQty(p.id, qty - 1) }, "-"), el("span", {}, qty), el("button", { onclick: () => setQty(p.id, qty + 1) }, "+")))
+      ) : [el("p", { class: "muted" }, "Your cart is empty.")]));
+      $("checkout").classList.toggle("hidden", !lines.length);
+      $("cartTotal").textContent = rs(cartTotal());
+    }
+
+    async function place() {
+      if (!user) return say("Please open this shop from Arattai to place an order.", "err");
+      const btn = $("placeOrder");
+      btn.disabled = true;
+      try {
+        const items = Object.entries(cart).map(([productId, qty]) => ({ productId, qty }));
+        const o = await api("/api/orders", { method: "POST", body: JSON.stringify({
+          items, name: $("fName").value, phone: $("fPhone").value, address: $("fAddress").value, note: $("fNote").value }) });
+        cart = {}; saveCart(); renderProducts(); renderCart();
+        show("Orders");
+        say(`Order ${o.id} placed. Total ${rs(o.total)}. Please pay manually (UPI/cash); the shop will confirm.`);
+        loadOrders();
+      } catch (e) { say(e.message, "err"); }
+      btn.disabled = false;
+    }
+
+    // ---------- orders ----------
+    async function loadOrders() {
+      if (!user) { $("orders").replaceChildren(el("p", { class: "muted" }, "Open this shop from Arattai to see your orders.")); return; }
+      try {
+        const list = await api("/api/orders");
+        $("orders").replaceChildren(...(list.length ? list.map((o) =>
+          el("div", { class: "card" },
+            el("div", { class: "row" }, el("strong", {}, o.id), el("span", { class: "badge " + o.status }, o.status)),
+            el("div", { class: "muted" }, new Date(o.createdAt).toLocaleString()),
+            ...o.items.map((i) => el("div", { class: "row" }, el("span", {}, i.qty + " x " + i.name), el("span", {}, rs(i.price * i.qty)))),
+            el("div", { class: "row" }, el("strong", {}, "Total " + rs(o.total)), el("span", { class: "muted" }, "Payment: " + o.payment.status)),
+            o.status === "placed" ? el("button", { class: "btn secondary small", onclick: () => cancel(o.id) }, "Cancel order") : null)
+        ) : [el("p", { class: "muted" }, "You have no orders yet.")]));
+      } catch (e) { say(e.message, "err"); }
+    }
+
+    async function cancel(id) {
+      if (!confirm("Cancel order " + id + "?")) return;
+      try { await api("/api/orders/" + id + "/cancel", { method: "POST" }); say("Order cancelled."); loadOrders(); }
+      catch (e) { say(e.message, "err"); }
+    }
+
+    // ---------- tabs ----------
+    function show(name) {
+      for (const n of ["Shop", "Cart", "Orders"]) {
+        $("view" + n).classList.toggle("hidden", n !== name);
+        $("tab" + n).classList.toggle("active", n === name);
+      }
+      if (name === "Orders") loadOrders();
+      if (name === "Cart") renderCart();
+    }
+
+    $("tabShop").onclick = () => show("Shop");
+    $("tabCart").onclick = () => show("Cart");
+    $("tabOrders").onclick = () => show("Orders");
+    $("viewCartBtn").onclick = () => show("Cart");
+    $("refreshOrders").onclick = loadOrders;
+    $("placeOrder").onclick = place;
+    $("search").oninput = renderProducts;
+
+    (async function init() {
+      try { const c = await api("/api/config"); $("shopName").textContent = c.shopName; document.title = c.shopName; } catch {}
+      await signIn();
+      try { products = await api("/api/products"); }
+      catch (e) { say("Could not load products: " + e.message, "err"); }
+      renderChips(); renderProducts(); renderCartBar(); renderCart();
+    })();
+  </script>
+</body>
+</html>

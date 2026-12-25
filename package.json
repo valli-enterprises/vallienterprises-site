@@ -3,11 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node test/bot.test.mjs"
-  },
-  "dependencies": {
-    "@netlify/blobs": "^8.1.0"
+    "start": "node server.mjs",
+    "dev": "node --env-file=.env server.mjs",
+    "test": "node test/bot.test.mjs && node test/arattai.test.mjs && node test/server.test.mjs && node test/shop.test.mjs"
   }
 }

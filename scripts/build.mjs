@@ -1,14 +1,15 @@
-// Copies the static pages into dist/ so static hosts (e.g. Zoho Catalyst Slate)
-// have an output directory to publish.
+// Copies everything in app/ (the static pages) into dist/ so static hosts
+// (e.g. Zoho Catalyst Slate) have an output directory to publish.
+// Pages use root-relative links (/privacy.html), so app/ contents go to the dist root.
 import { cpSync, mkdirSync, rmSync, existsSync } from "node:fs";
 
-const files = ["index.html", "privacy.html", "terms.html", "data-deletion.html"];
+if (!existsSync("app")) {
+  console.error("app/ directory not found");
+  process.exit(1);
+}
 
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist", { recursive: true });
+cpSync("app", "dist", { recursive: true });
 
-for (const f of files) {
-  if (existsSync(f)) cpSync(f, `dist/${f}`);
-}
-
-console.log(`Copied ${files.filter((f) => existsSync(f)).length} files to dist/`);
+console.log("Copied app/ to dist/");

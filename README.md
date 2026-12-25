@@ -96,6 +96,16 @@ Admin API (needs `ADMIN_KEY`):
 curl.exe -H "x-admin-key: YOUR_ADMIN_KEY" "http://localhost:9000/admin-api?type=leads"
 ```
 
+### Try the bot in the terminal (no Arattai needed)
+
+```
+npm run chat
+```
+
+Type `hi`, `1`, or a product name such as `designer blouse stitching`. The bot answers exactly as it
+would in Arattai, using the products from the admin page (or `config/products.json` if none are saved).
+Set `SHOP_URL` in `.env` to change the shop link shown in replies. Type `exit` to quit.
+
 ### 5. Simulate an incoming message
 
 Save this as `test-message.json`. Use your own number in `from` and `wa_id`, because the bot sends a real reply to it.
@@ -209,6 +219,14 @@ Deploying the pages and the backend separately: put the AppSail URL in `app/conf
 
 Not built yet: online payment, delivery charges, stock counts, and a real database
 (orders are JSON files in `DATA_DIR`).
+
+## Arattai setup (company, business, mini app)
+
+Register your company first at https://business.arattai.in/accounts, then follow
+[ARATTAI_SETUP.md](ARATTAI_SETUP.md): refresh token, company id, business, mini app registration and troubleshooting.
+
+Several shops: each shop needs its own business (and number) under a company. The shop code currently
+serves one catalogue. Serving many shops needs a shopId on products and orders, which is not built yet.
 
 ## Build the website
 

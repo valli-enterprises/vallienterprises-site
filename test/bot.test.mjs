@@ -68,6 +68,23 @@ const msgs = extractMessages({
 });
 assert.deepEqual(msgs, [{ id: "x", from: "9199", name: "Z", type: "text", text: "hi" }]);
 
+// Replies built from the shop catalogue
+{
+  const products = JSON.parse(readFileSync(new URL("../config/products.json", import.meta.url)));
+  const shopUrl = "https://shop.example/shop.html";
+  const s2 = memoryStore();
+  const ask = async (text) =>
+    (await handleMessage({ msg: { id: `p-${text}`, from: "919999900009", name: "Z", type: "text", text }, business, store: s2, products, shopUrl, now })).join("\n");
+  let q = await ask("hi");
+  assert.match(q, /Welcome/);
+  assert.match(q, /shop\.example/);
+  q = await ask("1");
+  assert.match(q, /Designer blouse stitching: Rs\. 800/);
+  assert.match(q, /shop\.example/);
+  q = await ask("designer blouse stitching");
+  assert.match(q, /Price: Rs\. 800/);
+}
+
 console.log("All tests passed");
 
 assert.doesNotMatch(await say("which fabric price", "919999900003"), /Welcome/);

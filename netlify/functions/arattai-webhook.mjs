@@ -3,6 +3,7 @@ import { handleMessage } from "../../lib/bot.mjs";
 import { blobStore } from "../../lib/store.mjs";
 import { extractMessages, sendText, validSignature } from "../../lib/arattai.mjs";
 import { aiReply } from "../../lib/ai.mjs";
+import { listProducts } from "../../lib/shop.mjs";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -39,6 +40,10 @@ export default async (req) => {
   const ownerId = process.env.OWNER_ARATTAI_USER_ID;
   const notifyOwner = ownerId ? (text) => sendText(ownerId, text) : undefined;
 
+  // Live shop catalogue (products added in the admin page) and the mini app link.
+  const products = (await listProducts(store)).filter((p) => p.name);
+  const shopUrl = process.env.SHOP_URL || "";
+
   for (const msg of extractMessages(payload, eventId)) {
     if (await store.get(`seen/arattai/${msg.id}`)) continue;
     await store.set(`seen/arattai/${msg.id}`, { at: Date.now() });
@@ -48,6 +53,8 @@ export default async (req) => {
         business,
         store,
         notifyOwner,
+        products,
+        shopUrl,
         ai: (text) => aiReply({ business, text }),
       });
       for (const r of replies) await sendText(msg.from, r);

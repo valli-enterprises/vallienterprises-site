@@ -1,28 +1,28 @@
 [
   {
     "name": "Plain blouse stitching",
-    "price": 400,
+    "price": 2,
     "category": "Blouses",
     "description": "Standard fitted blouse. Ready in 5-7 days.",
     "inStock": true
   },
   {
     "name": "Designer blouse stitching",
-    "price": 800,
+    "price": 2,
     "category": "Blouses",
     "description": "Designer neck and sleeve patterns. Price may vary with the design.",
     "inStock": true
   },
   {
     "name": "Churidar set stitching",
-    "price": 600,
+    "price": 3,
     "category": "Dresses",
     "description": "Churidar top and bottom, stitched to your measurements.",
     "inStock": true
   },
   {
     "name": "Length / fitting alteration",
-    "price": 100,
+    "price": 1,
     "category": "Alterations",
     "description": "Simple length or fitting alteration.",
     "inStock": true

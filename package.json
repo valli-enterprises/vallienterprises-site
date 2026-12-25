@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-  "build": "echo no build needed",
-  "test": "node test/bot.test.mjs"
+    "build": "node scripts/build.mjs",
+    "test": "node test/bot.test.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^8.1.0"

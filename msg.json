@@ -1,0 +1,8 @@
+{
+  "messaging_product": "whatsapp",
+  "to": "919489145236",
+  "type": "text",
+  "text": {
+    "body": "Hello from curl"
+  }
+}

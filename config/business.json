@@ -1,0 +1,40 @@
+{
+  "name": "Valli Boutique",
+  "type": "tailoring and boutique",
+  "tagline": "Custom tailoring, blouses and ethnic wear",
+  "address": "Replace with your shop address",
+  "mapLink": "https://maps.google.com/?q=Replace+with+your+location",
+  "hours": "Mon-Sat 10:00 AM - 8:00 PM, Sunday closed",
+  "timeSlots": ["10:00 AM", "12:00 PM", "03:00 PM", "05:00 PM", "07:00 PM"],
+  "services": ["Blouse stitching", "Dress stitching", "Alterations", "Bridal consultation"],
+  "catalog": [
+    {
+      "category": "Blouses",
+      "items": [
+        { "name": "Plain blouse stitching", "price": "Rs. 400" },
+        { "name": "Designer blouse stitching", "price": "Rs. 800 - 1500" }
+      ]
+    },
+    {
+      "category": "Dresses",
+      "items": [
+        { "name": "Churidar set stitching", "price": "Rs. 600" },
+        { "name": "Gown stitching", "price": "Rs. 1500 onwards" }
+      ]
+    },
+    {
+      "category": "Alterations",
+      "items": [
+        { "name": "Length / fitting alteration", "price": "Rs. 100 onwards" }
+      ]
+    }
+  ],
+  "catalogLink": "",
+  "faqs": [
+    { "keywords": ["delivery time", "how long", "days", "ready"], "answer": "Normal stitching takes 5-7 days. Urgent orders (2-3 days) are possible for an extra charge." },
+    { "keywords": ["advance", "deposit"], "answer": "We take 50% advance when you place the order and the rest on delivery." },
+    { "keywords": ["payment", "upi", "gpay", "pay"], "answer": "We accept cash and UPI (GPay, PhonePe, Paytm)." },
+    { "keywords": ["measurement", "measure"], "answer": "You can visit the shop for measurements, or send your measurements / a well-fitting blouse for reference." }
+  ],
+  "greeting": "Welcome to *Valli Boutique*! How can we help you today?"
+}
